@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #04351d;
+  --color-leaf: #488c0b;
+  --color-gold: #ffcb05;
+  --color-paper: #f8faf5;
+  --color-ink: #172b1d;
+  --color-muted: #526174;
+}
+
+@layer base {
+  body { @apply flex min-h-screen flex-col bg-paper text-ink; font-family: "Inter Variable", system-ui, sans-serif; }
+  :lang(hi) { font-family: "Noto Sans Devanagari Variable", system-ui, sans-serif; }
+  main { @apply flex-1; }
+  h1 { @apply font-bold leading-tight; font-size: clamp(2.2rem, 5.5vw, 4.3rem); }
+  h2 { @apply text-2xl font-bold; }
+  h3 { @apply text-xl font-bold; }
+  :focus-visible { outline: 3px solid #27734a; outline-offset: 4px; }
+}
+
+@layer components {
+  .container { @apply mx-auto w-full max-w-6xl px-4 sm:px-8; }
+  .site-header { @apply border-b border-forest/10 bg-white; }
+  .header-inner { @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2; }
+  .brand { @apply inline-flex items-center gap-2 font-bold text-forest sm:text-xl; }
+  .brand img { @apply h-12 w-12 object-contain; }
+  .header-inner nav { @apply order-last flex w-full flex-wrap gap-x-4 sm:order-none sm:w-auto; }
+  .header-inner nav a { @apply inline-flex min-h-11 items-center font-semibold text-forest hover:underline; }
+  .button { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 font-semibold; }
+  button.button { @apply cursor-pointer; }
+  .button-outline { @apply border border-forest/25 bg-white text-forest hover:bg-paper; }
+  .button-accent { @apply bg-gold px-5 text-forest hover:bg-yellow-300; }
+  .hero { @apply bg-forest py-16 text-white sm:py-24; }
+  .hero h1 { @apply mt-3 max-w-3xl; }
+  .hero :focus-visible { outline-color: white; }
+  .hero-tagline { @apply font-semibold text-gold; }
+  .hero-intro { @apply mt-4 mb-6 max-w-xl text-lg leading-relaxed text-white/90; }
+  .section { @apply py-10 sm:py-14; }
+  .section > p { @apply mt-3 mb-5; }
+  .measure { @apply max-w-prose; }
+  .muted { @apply text-muted; }
+  .card-grid { @apply mt-5 grid gap-4 sm:grid-cols-3; }
+  .founder-grid { @apply sm:grid-cols-2; }
+  .card { @apply rounded-xl border border-forest/10 bg-white p-5 shadow-sm; }
+  .card h3, .founder h2 { @apply mt-3 mb-1; }
+  .founder img { @apply h-32 w-32 rounded-full object-cover; }
+  .service-icon { @apply inline-flex rounded-lg bg-leaf/10 p-3 text-forest; }
+  .site-footer { @apply border-t border-forest/10 bg-white; }
+  .footer-inner { @apply flex flex-wrap items-center justify-between gap-3 py-5 text-forest; }
+  .footer-inner a { @apply inline-flex min-h-11 items-center underline; }
+  .skip-link { @apply sr-only focus:not-sr-only focus:absolute focus:z-10 focus:rounded-lg focus:bg-white focus:p-3; }
+}
+
