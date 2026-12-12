@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createSupabaseServerClient, getSupabaseConfig } from '@/lib/supabase/server';
 import { isAccountRole, isSignupRole, normalizeIndianMobile, type SignupRole } from '@/lib/auth/model';
 import { authAlias, registrationName, validNewPassword } from '@/lib/auth/password';
-import { captchaCookie, checkCaptcha, createRecoveryCode, passwordService, recoveryCodeHash, takeAttempt } from '@/lib/auth/server-password';
+import { captchaCookie, checkCaptcha, createRecoveryCode, passwordAuthReady, passwordService, recoveryCodeHash, takeAttempt } from '@/lib/auth/server-password';
 import { readAccount } from '@/lib/auth/session';
 
 export type AuthState = { error?: 'invalid' | 'captcha' | 'failed' | 'unavailable'; recoveryCode?: string; signedIn?: boolean; recoveryDone?: boolean };
@@ -19,18 +19,39 @@ export async function passwordLogin(_previous: AuthState, form: FormData): Promi
   const password = form.get('password');
   const email = typeof identity === 'string' && identity.length <= 64 ? authAlias(identity, admin) : null;
   if (!email || typeof password !== 'string' || !password || new TextEncoder().encode(password).length > 72) return { error: 'failed' };
-  if (!passwordService()) return { error: 'unavailable' };
-  if (!await takeAttempt(admin ? 'admin' : 'login', email)) return { error: 'failed' };
+  if (!passwordAuthReady()) return { error: 'unavailable' };
+  const attempt = await takeAttempt(admin ? 'admin' : 'login', email);
+  if (attempt === 'unavailable') return { error: 'unavailable' };
+  if (attempt === 'limited') return { error: 'failed' };
 
   const client = await createSupabaseServerClient(true);
   const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error || !data.user) return { error: 'failed' };
-  const [{ data: row }, { data: suspended }, { data: pending }, { data: authorized }] = await Promise.all([
+  if (error) {
+    const status = error.status;
+    const code = error.code ?? 'unknown';
+    if (!status || status === 401 || status === 404 || status >= 500 || code === 'email_provider_disabled') {
+      console.error('[auth] Supabase password sign-in service failed.', { status: status ?? 'network', code });
+      return { error: 'unavailable' };
+    }
+    return { error: 'failed' };
+  }
+  if (!data.user) return { error: 'failed' };
+  const [roleResult, suspensionResult, pendingResult, adminResult] = await Promise.all([
     client.from('account_roles').select('role').eq('user_id', data.user.id).maybeSingle(),
     client.rpc('account_is_suspended', { identity: data.user.id }),
-    admin ? client.rpc('admin_password_pending') : { data: false },
-    admin ? client.rpc('is_admin') : { data: false },
+    admin ? client.rpc('admin_password_pending') : Promise.resolve({ data: false, error: null }),
+    admin ? client.rpc('is_admin') : Promise.resolve({ data: false, error: null }),
   ]);
+  const authorizationError = roleResult.error ?? suspensionResult.error ?? pendingResult.error ?? adminResult.error;
+  if (authorizationError) {
+    console.error('[auth] Supabase account authorization check failed.', { code: authorizationError.code ?? 'unknown' });
+    await client.auth.signOut({ scope: 'local' });
+    return { error: 'unavailable' };
+  }
+  const row = roleResult.data;
+  const suspended = suspensionResult.data;
+  const pending = pendingResult.data;
+  const authorized = adminResult.data;
   if (!row || row.role !== accountRole || suspended !== false || (admin && !pending && !authorized)) {
     await client.auth.signOut({ scope: 'local' });
     return { error: 'failed' };
@@ -45,10 +66,14 @@ export async function passwordLogin(_previous: AuthState, form: FormData): Promi
 
 export async function passwordRegister(role: SignupRole, _previous: AuthState, form: FormData): Promise<AuthState> {
   if (!isSignupRole(role)) return { error: 'invalid' };
+  if (!passwordAuthReady(true)) return { error: 'unavailable' };
   const store = await cookies();
   const captcha = checkCaptcha(store.get(captchaCookie)?.value, form.get('captcha'));
   store.delete(captchaCookie);
-  if (!captcha || !await takeAttempt('captcha', captcha, 1, 600)) return { error: 'captcha' };
+  if (!captcha) return { error: 'captcha' };
+  const captchaAttempt = await takeAttempt('captcha', captcha, 1, 600);
+  if (captchaAttempt === 'unavailable') return { error: 'unavailable' };
+  if (captchaAttempt === 'limited') return { error: 'captcha' };
 
   const phone = normalizeIndianMobile(form.get('identity'));
   const name = registrationName(form.get('name'));
@@ -60,23 +85,35 @@ export async function passwordRegister(role: SignupRole, _previous: AuthState, f
   if (!service) return { error: 'unavailable' };
   const recovery = createRecoveryCode();
   if (!recovery) return { error: 'unavailable' };
-  if (!await takeAttempt('register', email, 5, 900)) return { error: 'failed' };
+  const registrationAttempt = await takeAttempt('register', email, 5, 900);
+  if (registrationAttempt === 'unavailable') return { error: 'unavailable' };
+  if (registrationAttempt === 'limited') return { error: 'failed' };
   const { data, error } = await service.auth.admin.createUser({
     email, password, email_confirm: true,
     user_metadata: { full_name: name },
     app_metadata: { khet_kind: role, khet_phone: phone },
   });
-  if (error || !data.user) return { error: 'failed' };
+  if (error || !data.user) {
+    const status = error?.status;
+    const code = error?.code ?? 'unknown';
+    console.error('[auth] Supabase account creation failed.', { stage: 'create-user', status: status ?? 'unknown', code });
+    const unavailable = !status || status === 401 || status === 404 || status >= 500 || code === 'email_provider_disabled';
+    return { error: unavailable ? 'unavailable' : 'failed' };
+  }
 
   const result = await service.rpc('provision_password_account', { identity: data.user.id, requested_role: role });
   if (result.error) {
-    await service.auth.admin.deleteUser(data.user.id);
-    return { error: 'failed' };
+    console.error('[auth] Supabase account role provisioning failed.', { code: result.error.code ?? 'unknown' });
+    const { error: cleanupError } = await service.auth.admin.deleteUser(data.user.id);
+    if (cleanupError) console.error('[auth] Supabase rollback of an incomplete account failed.', { status: cleanupError.status ?? 'unknown' });
+    return { error: 'unavailable' };
   }
   const { error: recoveryError } = await service.from('account_recovery_codes').insert({ user_id: data.user.id, recovery_hash: recovery.hash });
   if (recoveryError) {
-    await service.auth.admin.deleteUser(data.user.id);
-    return { error: 'failed' };
+    console.error('[auth] Supabase recovery-code provisioning failed.', { code: recoveryError.code ?? 'unknown' });
+    const { error: cleanupError } = await service.auth.admin.deleteUser(data.user.id);
+    if (cleanupError) console.error('[auth] Supabase rollback of an incomplete account failed.', { status: cleanupError.status ?? 'unknown' });
+    return { error: 'unavailable' };
   }
   const client = await createSupabaseServerClient(true);
   const session = await client.auth.signInWithPassword({ email, password });
@@ -84,6 +121,7 @@ export async function passwordRegister(role: SignupRole, _previous: AuthState, f
 }
 
 export async function recoverAccount(_previous: AuthState, form: FormData): Promise<AuthState> {
+  if (!passwordAuthReady(true)) return { error: 'unavailable' };
   const phone = normalizeIndianMobile(form.get('identity'));
   const password = form.get('password');
   if (!phone || !validNewPassword(password) || password !== form.get('confirm')) return { error: 'invalid' };
@@ -92,7 +130,9 @@ export async function recoverAccount(_previous: AuthState, form: FormData): Prom
   if (!service) return { error: 'unavailable' };
   const codeHash = recoveryCodeHash(form.get('recoveryCode'));
   if (!codeHash) return { error: 'invalid' };
-  if (!await takeAttempt('recovery', email, 5, 900)) return { error: 'failed' };
+  const recoveryAttempt = await takeAttempt('recovery', email, 5, 900);
+  if (recoveryAttempt === 'unavailable') return { error: 'unavailable' };
+  if (recoveryAttempt === 'limited') return { error: 'failed' };
   const claim = randomUUID();
   const { data: identity, error: claimError } = await service.rpc('claim_account_recovery', {
     identity_email: email, supplied_hash: codeHash, claim_token: claim,
@@ -111,12 +151,15 @@ export async function recoverAccount(_previous: AuthState, form: FormData): Prom
 export async function rotateAdminPassword(_previous: AuthState, form: FormData): Promise<AuthState> {
   const account = await readAccount();
   if (account?.role !== 'admin' || !account.needsPasswordChange) redirect('/login?role=admin');
+  if (!passwordAuthReady()) return { error: 'unavailable' };
   const password = form.get('password');
   const current = form.get('current');
   if (!validNewPassword(password) || password === current || password !== form.get('confirm') || typeof current !== 'string' || !account.user.email) return { error: 'invalid' };
   const service = passwordService();
   if (!service) return { error: 'unavailable' };
-  if (!await takeAttempt('admin', account.user.email)) return { error: 'failed' };
+  const adminAttempt = await takeAttempt('admin', account.user.email);
+  if (adminAttempt === 'unavailable') return { error: 'unavailable' };
+  if (adminAttempt === 'limited') return { error: 'failed' };
 
   const client = await createSupabaseServerClient(true);
   const result = await client.auth.signInWithPassword({ email: account.user.email, password: current });

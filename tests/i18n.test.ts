@@ -29,8 +29,9 @@ describe('Supabase configuration', () => {
   });
 
   it('rejects secret keys and invalid URLs', () => {
-    expect(() => readSupabaseConfig('https://example.com', 'sb_secret_example')).toThrow();
-    expect(() => readSupabaseConfig('ftp://example.com', 'sb_publishable_example')).toThrow();
+    expect(readSupabaseConfig('https://example.com', 'sb_secret_example')).toBeNull();
+    expect(readSupabaseConfig('ftp://example.com', 'sb_publishable_example')).toBeNull();
+    expect(readSupabaseConfig('not a URL', 'sb_publishable_example')).toBeNull();
   });
 });
 

@@ -2,14 +2,10 @@ import { supabaseRequestOptions } from '@/lib/supabase/request-options';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import { readSupabaseConfig } from './config';
+import { readSupabaseConfigFromEnvironment } from './config';
 
 export function getSupabaseConfig() {
-  const config = readSupabaseConfig(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  );
-  return config;
+  return readSupabaseConfigFromEnvironment();
 }
 
 export async function createSupabaseServerClient(writable = false) {

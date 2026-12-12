@@ -1,11 +1,12 @@
 import { supabaseRequestOptions } from '@/lib/supabase/request-options';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseConfig } from '@/lib/supabase/server';
+import { readSupabaseSecretKeyFromEnvironment } from '@/lib/supabase/config';
 
 export async function cleanupMandiPhotos() {
   const config = getSupabaseConfig();
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!config || !key?.startsWith('sb_secret_')) return null;
+  const key = readSupabaseSecretKeyFromEnvironment();
+  if (!config || !key) return null;
 
   const client = createClient(config.url, key, { ...supabaseRequestOptions(config.url), auth: { persistSession: false, autoRefreshToken: false } });
   const { data: expired, error } = await client.rpc('expire_mandi_rates');

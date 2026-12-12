@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { eraseMarketplaceAccount } from '@/lib/auth/account-deletion';
 import { requireAccount } from '@/lib/auth/session';
-import { createRecoveryCode, passwordService, recoveryReady, takeAttempt } from '@/lib/auth/server-password';
+import { createRecoveryCode, passwordAuthReady, passwordService, takeAttempt } from '@/lib/auth/server-password';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export type AccountDeletionState = '' | 'invalid' | 'failed' | 'unavailable' | 'deleted';
@@ -15,8 +15,10 @@ export async function rotateRecoveryCode(_previous: RecoveryCodeSettingsState, f
   const password = form.get('currentPassword');
   if (typeof password !== 'string' || !password || new TextEncoder().encode(password).length > 72 || !account.user.email) return { error: 'invalid' };
   const service = passwordService();
-  if (!service || !recoveryReady()) return { error: 'unavailable' };
-  if (!await takeAttempt('recovery', account.user.email, 5, 900)) return { error: 'failed' };
+  if (!service || !passwordAuthReady(true)) return { error: 'unavailable' };
+  const recoveryAttempt = await takeAttempt('recovery', account.user.email, 5, 900);
+  if (recoveryAttempt === 'unavailable') return { error: 'unavailable' };
+  if (recoveryAttempt === 'limited') return { error: 'failed' };
   const client = await createSupabaseServerClient(true);
   const confirmation = await client.auth.signInWithPassword({ email: account.user.email, password });
   if (confirmation.error || confirmation.data.user?.id !== account.user.id) return { error: 'failed' };
@@ -35,13 +37,14 @@ export async function deleteOwnAccount(_previous: AccountDeletionState, form: Fo
     console.error('[account-erasure] Self-delete confirmation was invalid.');
     return 'invalid';
   }
-  if (!passwordService()) {
+  if (!passwordAuthReady()) {
     console.error('[account-erasure] Self-delete service is unavailable.');
     return 'unavailable';
   }
-  if (!await takeAttempt('delete', account.user.email, 3, 900)) {
-    console.error('[account-erasure] Self-delete rate limit rejected the request.');
-    return 'failed';
+  const deletionAttempt = await takeAttempt('delete', account.user.email, 3, 900);
+  if (deletionAttempt !== 'allowed') {
+    console.error(`[account-erasure] Self-delete rate check returned ${deletionAttempt}.`);
+    return deletionAttempt === 'unavailable' ? 'unavailable' : 'failed';
   }
 
   const client = await createSupabaseServerClient(true);

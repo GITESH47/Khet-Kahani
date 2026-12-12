@@ -2,6 +2,7 @@ import { supabaseRequestOptions } from '@/lib/supabase/request-options';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseConfig } from '@/lib/supabase/server';
+import { readSupabaseSecretKeyFromEnvironment } from '@/lib/supabase/config';
 
 export const captchaCookie = 'khet-captcha';
 
@@ -12,8 +13,8 @@ function secret() {
 
 export function passwordService() {
   const config = getSupabaseConfig();
-  const key = process.env.SUPABASE_SECRET_KEY;
-  return config && key?.startsWith('sb_secret_') ? createClient(config.url, key, {
+  const key = readSupabaseSecretKeyFromEnvironment();
+  return config && key ? createClient(config.url, key, {
     ...supabaseRequestOptions(config.url),
     auth: { persistSession: false, autoRefreshToken: false },
   }) : null;
@@ -30,6 +31,10 @@ function recoverySecret() {
 
 export function recoveryReady() {
   return Boolean(recoverySecret());
+}
+
+export function passwordAuthReady(registration = false) {
+  return Boolean(passwordService()) && captchaReady() && (!registration || recoveryReady());
 }
 
 export function createRecoveryCode() {
@@ -73,12 +78,18 @@ export function checkCaptcha(token: string | undefined, raw: unknown, now = Date
   return expected && timingSafeEqual(Buffer.from(match[3], 'hex'), Buffer.from(expected, 'hex')) ? match[1] : null;
 }
 
-export async function takeAttempt(flow: string, key: string, max = 8, seconds = 900) {
+export type AttemptResult = 'allowed' | 'limited' | 'unavailable';
+
+export async function takeAttempt(flow: string, key: string, max = 8, seconds = 900): Promise<AttemptResult> {
   const client = passwordService();
   const hashed = digest(`attempt:${flow}:${key}`);
-  if (!client || !hashed) return false;
+  if (!client || !hashed) return 'unavailable';
   const { data, error } = await client.rpc('take_password_attempt', {
     flow, hashed_key: hashed, max_attempts: max, window_seconds: seconds,
   });
-  return !error && data === true;
+  if (error) {
+    console.error('[auth] Password rate-limit database check failed.', { flow, code: error.code ?? 'unknown' });
+    return 'unavailable';
+  }
+  return data === true ? 'allowed' : 'limited';
 }

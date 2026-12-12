@@ -23,6 +23,7 @@ Copy `.env.example` to `.env.local` and set the URL and publishable key. Apply t
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public API key with database access controlled by RLS |
 | `CAPTCHA_SECRET` | Private random key for challenge and rate-limit signing |
 | `SUPABASE_SECRET_KEY` | Server-only account provisioning, login throttling, and maintenance key |
+| `ACCOUNT_RECOVERY_SECRET` | Server-only HMAC key for one-time account recovery codes |
 | `MANDI_CLEANUP_SECRET` | Server-only authorization secret for the scheduled retention endpoint |
 | `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS site origin for sitemap and robots |
 

@@ -22,7 +22,7 @@ The migration chain currently contains 19 files. Database tables, authorization 
 
 ## Verification
 
-The current C: working copy passed lint, strict TypeScript, the production build, 64 unit tests, 20 public UI and responsive browser tests, and eight isolated local authentication and persistence browser workflows. See [the test report](docs/TEST_REPORT.md) for scope and limitations.
+The current C: working copy passed lint, strict TypeScript, the production build, 69 unit tests, 21 public UI and responsive browser tests, and eight isolated local authentication and persistence browser workflows. See [the test report](docs/TEST_REPORT.md) for scope and limitations.
 
 ## Hosted acceptance still needed
 

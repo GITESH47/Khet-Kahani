@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PasswordForm } from './password-form';
 import { authMessages } from '@/lib/auth/messages';
 import { passwordLabels } from '@/lib/auth/password-labels';
-import { captchaReady, passwordService, recoveryReady } from '@/lib/auth/server-password';
+import { passwordAuthReady } from '@/lib/auth/server-password';
 import type { AccountRole, SignupRole } from '@/lib/auth/model';
 import { requestLocale } from '@/lib/request-locale';
 
@@ -12,7 +12,7 @@ export async function AccessPage({ role, loginRole, next, changed = false, regis
   const locale = await requestLocale();
   const t = authMessages[locale];
   const labels = passwordLabels[locale];
-  const ready = Boolean(passwordService()) && (!role || (captchaReady() && recoveryReady()));
+  const ready = passwordAuthReady(Boolean(role));
   const loginTitle = locale === 'hi' ? 'आपका खेत कहानी खाता' : 'Your Khet Kahani account';
   const intro = locale === 'hi'
     ? 'किसान, दुकानदार और प्रशासक इसी सुरक्षित लॉग इन से अपने खाते में जा सकते हैं।'

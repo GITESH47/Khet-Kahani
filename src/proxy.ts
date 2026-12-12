@@ -1,14 +1,14 @@
 import { supabaseRequestOptions } from '@/lib/supabase/request-options';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { readSupabaseConfig } from '@/lib/supabase/config';
+import { readSupabaseConfigFromEnvironment } from '@/lib/supabase/config';
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const hasSession = request.cookies.getAll().some(({ name }) => /^sb-.*-auth-token(?:\.\d+)?$/.test(name));
   if (!hasSession) return response;
 
-  const config = readSupabaseConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  const config = readSupabaseConfigFromEnvironment();
   if (!config) return response;
   const client = createServerClient(config.url, config.key, {
     ...supabaseRequestOptions(config.url),

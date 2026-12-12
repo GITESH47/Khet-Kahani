@@ -8,7 +8,7 @@ import { requireAccount } from '@/lib/auth/session';
 import { brandingFields } from '@/lib/administration/branding';
 import { asUuid } from '@/lib/mandi/model';
 import { eraseMarketplaceAccount } from '@/lib/auth/account-deletion';
-import { passwordService, takeAttempt } from '@/lib/auth/server-password';
+import { passwordAuthReady, takeAttempt } from '@/lib/auth/server-password';
 
 type State = '' | 'saved' | 'failed';
 export type ManagedDeletionState = '' | 'invalid' | 'failed' | 'deleted';
@@ -19,8 +19,8 @@ export async function deleteManagedAccount(_previous: ManagedDeletionState, form
   const password = form.get('currentPassword');
   if (!target || target === user.id || form.get('confirmation') !== 'DELETE'
     || typeof password !== 'string' || !password || new TextEncoder().encode(password).length > 72 || !user.email) return 'invalid';
-  if (!passwordService()) return 'failed';
-  if (!await takeAttempt('delete', user.email, 3, 900)) return 'failed';
+  if (!passwordAuthReady()) return 'failed';
+  if (await takeAttempt('delete', user.email, 3, 900) !== 'allowed') return 'failed';
   const confirmation = await client.auth.signInWithPassword({ email: user.email, password });
   if (confirmation.error || confirmation.data.user?.id !== user.id) return 'failed';
   const { error: auditError } = await client.rpc('admin_record_account_deletion', { identity: target });

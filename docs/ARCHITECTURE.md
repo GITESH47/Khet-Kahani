@@ -4,5 +4,5 @@ Next.js App Router renders the public pages and locale-aware metadata on the ser
 
 Original images are served from `public/branding`. The public shell uses static editorial content and can run without a database connection.
 
-The Supabase server client uses a publishable key and the request's cookies. Session writes belong in server actions or route handlers. PostgreSQL row-level security is the access boundary for account roles. A trusted provisioning flow will be implemented with authentication.
+The Supabase server client uses a publishable key and the request's cookies. Password actions use a separate server-only key for trusted user provisioning and rate limiting. Session writes belong in server actions or route handlers; `src/proxy.ts` refreshes expired sessions. PostgreSQL row-level security and server-side role checks protect account data. The development launcher uses persistent PGlite; production uses the configured hosted Supabase project.
 

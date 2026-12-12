@@ -19,6 +19,15 @@ test('redirects an unauthenticated visitor from the dashboard to sign-in', async
 });
 
 
+test('disables auth forms when hosted Supabase configuration is missing', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByText('लॉग इन सेवा अभी उपलब्ध नहीं है।')).toBeVisible();
+  await expect(page.locator('input[name="identity"]')).toHaveCount(0);
+  await page.goto('/register/farmer');
+  await expect(page.getByText('लॉग इन सेवा अभी उपलब्ध नहीं है।')).toBeVisible();
+  await expect(page.locator('input[name="identity"]')).toHaveCount(0);
+});
+
 test('CAPTCHA serves a fresh uncached image and an HttpOnly challenge cookie', async ({ request }) => {
   const first = await request.get('/api/captcha');
   const second = await request.get('/api/captcha?n=1');
