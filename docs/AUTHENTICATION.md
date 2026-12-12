@@ -1,0 +1,23 @@
+# Password authentication
+
+## Local mode
+
+Run `npm run dev -- --port 3000` on Node.js 24.7 or newer. The development launcher starts a loopback service backed by persistent PGlite. It applies application migrations, runs marketplace queries under PostgreSQL roles and stores photos in the same database under storage policies. Argon2id hashes use independent random salts. The app uses its existing HTTP-only Supabase session integration with signed local access tokens and revocable, rotating refresh tokens. An independent server-only gateway key limits local API access to the application. Local mode is rejected in production.
+
+Farmer and shopkeeper registration take a name, Indian mobile number, password, confirmation, policy acceptance and an expiring arithmetic CAPTCHA. The server accepts the signed challenge nonce once. A CAPTCHA is a bot check. The entered mobile number is an account identifier with no ownership verification, and the project does not send SMS OTPs. Canonical numbers share a uniqueness constraint across both marketplace roles.
+
+After registration, the app displays a randomly generated recovery code once. It stores only an HMAC hash, and it accepts the code once to reset a farmer or shopkeeper password. Save the code privately. A signed-in user can replace a lost code from account settings after entering the current password. Keep `ACCOUNT_RECOVERY_SECRET` stable and private across restarts and deployments; changing it invalidates all saved recovery codes. Existing accounts without a code can generate one from settings while signed in.
+
+## Local administrators
+
+Visit http://127.0.0.1:3000/admin/login. Use `gitesh_admin` for GITESH MANGULLE or `ritesh_admin` for RITESH MANGULLE. Open `%LOCALAPPDATA%/KhetKahani/local-admin-credentials.json` privately for the two independent temporary passwords. Each user must set a new password and sign in again. A database policy grants administrative access only to sessions created after first-login rotation. Server restarts keep the new passwords and never reapply bootstrap passwords to existing accounts.
+
+If a local account password is lost, a trusted local operator who can read the private backend keys can run `npm run recover:local -- <mobile-or-admin-username>` while the local server is running. The command generates a strong replacement password, revokes existing sessions and writes the replacement to a uniquely named file in the private application-data folder. The terminal shows only that path. The app does not accept a claimed phone number as proof of identity for recovery.
+
+## Hosted configuration
+
+Apply all 19 ordered migrations to the approved Supabase project. Configure the HTTPS URL, publishable key, server-only secret key, `CAPTCHA_SECRET`, `ACCOUNT_RECOVERY_SECRET`, `MANDI_CLEANUP_SECRET`, and `NEXT_PUBLIC_SITE_URL` as documented in `.env.example`. Generate independent random values for all three secrets, keep them private, and keep the recovery secret stable. Enable the Email provider for synthetic-alias password authentication. Disable public Auth signups so account creation goes through the app’s service role, rate limit and CAPTCHA. Disable the phone provider and remove any legacy OTP mappings. Keep the local gateway and its keys out of the hosting environment.
+
+For hosted administrators, trusted project operators provision synthetic email aliases through the Supabase Admin API. Set `khet_kind: admin` in protected app metadata and call `provision_password_account` with each account ID and role `admin`. Use distinct passwords delivered privately and verify first-login rotation in staging. Administrators do not receive a farmer/shopkeeper recovery code; an authorized operator must verify their identity and recover their account through the hosting provider's protected administrative process. Do not migrate an old account to a new claimant based on a matching phone number.
+
+Use `npm run dev:hosted` when developing against your separately configured Supabase project. Use `npm run build` and `npm start` with the approved production environment. [Supabase password authentication](https://supabase.com/docs/guides/auth/passwords) · [Supabase sessions](https://supabase.com/docs/guides/auth/sessions)

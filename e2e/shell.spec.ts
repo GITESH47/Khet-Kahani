@@ -33,6 +33,6 @@ test('original branding files load and contact links to Instagram', async ({ pag
     expect(await page.locator(`img[src="${src}"]`).evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
   }
   await page.goto('/contact');
-  await expect(page.getByRole('link', { name: /Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/khet_kahani/');
+  await expect(page.locator('main a[href*="instagram.com"]')).toHaveAttribute('href', 'https://www.instagram.com/khet_kahani/');
 });
 

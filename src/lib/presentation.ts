@@ -1,0 +1,26 @@
+export const presentation = {
+  hi: {
+    search: 'मंडी, बीज, किसान या उत्पाद खोजें', find: 'खोजें', how: 'खेत कहानी कैसे काम करती है',
+    first: 'अपनी मंडी, फसल या दुकान खोजें।', second: 'भाव की तस्वीर, उपलब्ध बीज या उत्पाद देखें।',
+    third: 'सूची में दिए नंबर पर सीधे संपर्क करें।', join: 'खेत कहानी से जुड़ें', crops: 'फसल चुनें', districts: 'जिला चुनें',
+    photo: 'भारत में सूर्यास्त के समय गेहूँ का खेत', credit: 'Rneumannn / Wikimedia Commons',
+    today: 'आज की मंडी तस्वीरें', update: 'आज की तस्वीरें अभी उपलब्ध नहीं हैं।', team: 'खेत कहानी की टीम',
+    connect: 'Instagram पर खेत कहानी', policies: 'नीतियाँ', privacy: 'गोपनीयता नीति', terms: 'उपयोग की शर्तें',
+    accept: 'मैं उपयोग की शर्तें और गोपनीयता नीति स्वीकार करता/करती हूँ।', install: 'ऐप इंस्टॉल करें',
+    guidelines: 'समुदाय दिशानिर्देश', disclaimer: 'बाज़ार अस्वीकरण', settings: 'खाता सेटिंग', profileSettings: 'प्रोफ़ाइल सेटिंग खोलें',
+    result: 'खोज परिणाम', noResult: 'कोई परिणाम नहीं मिला।', unavailable: 'खोज अभी उपलब्ध नहीं है।',
+    homeNav: 'मुख्य सेवाएँ', shopShort: 'दुकानें', seedShort: 'बीज', mandiShort: 'मंडी', account: 'खाता',
+  },
+  en: {
+    search: 'Search mandis, seeds, farmers, or products', find: 'Search', how: 'How Khet Kahani works',
+    first: 'Search for a mandi, crop, or shop.', second: 'See rate photographs, seed listings, or products.',
+    third: 'Contact the seller directly using their published number.', join: 'Join Khet Kahani', crops: 'Browse by crop', districts: 'Browse by district',
+    photo: 'Wheat field in India at sunset', credit: 'Rneumannn / Wikimedia Commons',
+    today: 'Today’s mandi photographs', update: 'Today’s photographs are not available yet.', team: 'Meet the team',
+    connect: 'Khet Kahani on Instagram', policies: 'Site policies', privacy: 'Privacy Policy', terms: 'Terms of Use',
+    accept: 'I accept the Terms of Use and Privacy Policy.', install: 'Install app',
+    guidelines: 'Community Guidelines', disclaimer: 'Marketplace Disclaimer', settings: 'Account settings', profileSettings: 'Open profile settings',
+    result: 'Search results', noResult: 'No results found.', unavailable: 'Search is currently unavailable.',
+    homeNav: 'Main services', shopShort: 'Shops', seedShort: 'Seeds', mandiShort: 'Mandi', account: 'Account',
+  },
+};

@@ -1,17 +1,14 @@
-import { Instagram } from 'lucide-react';
-import { messages } from '@/lib/i18n';
+import { FounderTeam } from '@/components/founder-team';
+import { CommunityCards, contactLabels } from '@/components/social-contact';
+import { readContacts } from '@/lib/contacts/server';
 import { requestLocale } from '@/lib/request-locale';
 
 export default async function Contact() {
-  const t = messages[await requestLocale()];
-  return (
-    <section className="container section">
-      <h1>{t.contact}</h1>
-      <p className="muted">{t.contactText}</p>
-      <a className="button button-outline" href="https://www.instagram.com/khet_kahani/">
-        <Instagram size={20} aria-hidden="true" /> {t.instagram}
-      </a>
-    </section>
-  );
+  const [locale, contacts] = await Promise.all([requestLocale(), readContacts()]);
+  return <section className="container section grid gap-7">
+    <h1>{contactLabels[locale].title}</h1>
+    <FounderTeam locale={locale} branding={{}} contacts={contacts} />
+    <CommunityCards locale={locale} contacts={contacts} />
+  </section>;
 }
 

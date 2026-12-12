@@ -1,42 +1,42 @@
 # Khet Kahani
 
-Khet Kahani is a Hindi-first agricultural information platform for Madhya Pradesh. Milestone 1 establishes the public shell, branding, localization and database foundation.
+Khet Kahani is a Hindi-first agricultural information platform for Madhya Pradesh. Visitors can browse mandi rate photographs, search for farmers and agriculture shops, view catalogues and contact sellers. Farmer, shopkeeper, and administrator workflows use Supabase Auth, PostgreSQL and private Storage buckets.
 
-## Run locally
+## Start locally
 
-Use Node.js 22 or later and npm.
+Use Node.js 24.7 or later for the local development backend. This checkout uses the npm lockfile. Run the following commands from the project directory.
 
-```sh
-npm ci
-npm run dev
+```powershell
+npm.cmd ci
+npm.cmd run dev -- --port 3000
 ```
 
-Open http://localhost:3000. Home, About and Contact are public. The shell works without Supabase credentials.
+Open http://127.0.0.1:3000. Public pages, language switching, navigation, policies and the install manifest can be previewed with no backend credentials. The local development server includes a persistent database, password sign-in, and all role dashboards. Hosted mode uses a separately configured Supabase project. The displayed information comes from the connected database.
 
-## Database and environment
+## Connect the backend
 
-Copy `.env.example` to `.env.local` and fill in the URL and publishable key for an existing Supabase project when available. Keep private keys out of the public configuration. Link the Supabase CLI to the intended project and run `supabase db push` to apply the tracked migration. The migration initializes trigram search support and a protected account-role table. OTP, account provisioning and feature-specific tables follow in their respective milestones.
+Copy `.env.example` to `.env.local` and set the URL and publishable key. Apply the tracked migrations in order using the Supabase CLI. See [Supabase setup](docs/SUPABASE_SETUP.md), [password and administrator setup](docs/AUTHENTICATION.md), and [deployment](docs/DEPLOYMENT.md).
 
-## Checks
+| Setting | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase API endpoint |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public API key with database access controlled by RLS |
+| `CAPTCHA_SECRET` | Private random key for challenge and rate-limit signing |
+| `SUPABASE_SECRET_KEY` | Server-only account provisioning, login throttling, and maintenance key |
+| `MANDI_CLEANUP_SECRET` | Server-only authorization secret for the scheduled retention endpoint |
+| `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS site origin for sitemap and robots |
 
-```sh
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
+## Verification
+
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+$env:PLAYWRIGHT_BROWSER_CHANNEL = 'msedge'
+npm.cmd run test:e2e
 ```
 
-## Implementation plan
+To use the Playwright-managed Chromium instead, run `npx playwright install chromium` and leave `PLAYWRIGHT_BROWSER_CHANNEL` unset.
 
-- [x] Foundation shell, English/Hindi messages, original branding, Supabase configuration and starter migration
-- [ ] Authentication, account roles and dashboards
-- [ ] Mandi photographs and retention
-- [ ] Seed marketplace and grouped farmer search
-- [ ] Shop catalogue and grouped shop search
-- [ ] Location discovery, reviews, favourites and moderation
-- [ ] Production validation and deployment documentation
-
-
-See [the Milestone 1 test report](docs/TEST_REPORT.md) for results and verification limits.
+See [development progress](DEVELOPMENT_PROGRESS.md) and [test report](docs/TEST_REPORT.md) for the latest verified state and outstanding acceptance checks. The [farmer](docs/FARMER_GUIDE.md), [shopkeeper](docs/SHOPKEEPER_GUIDE.md), and [administrator](docs/ADMIN_GUIDE.md) guides describe the account flows.

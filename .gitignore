@@ -10,3 +10,5 @@ supabase/.temp/
 .vercel/
 dist/
 build/
+
+.next-local-test/
