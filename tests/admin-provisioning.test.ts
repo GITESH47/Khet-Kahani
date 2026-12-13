@@ -1,12 +1,65 @@
-import { expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { expect, it, vi } from 'vitest';
 import {
+  askHidden,
+  askVisible,
   isServiceSecret,
   isValidInitialAdminPassword,
   normalizeAdminId,
   parseProvisionArgs,
+  requestHostedAdminProvisioning,
   validateProjectRef,
   validateProjectUrl,
 } from '../scripts/provision-hosted-admin.mjs';
+
+it('uses the promise-based readline prompt and avoids the undefined .finally regression', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const outputChunks: Buffer[] = [];
+  output.on('data', (chunk: Buffer) => outputChunks.push(chunk));
+
+  const answer = askVisible('Type project reference', { input, output });
+  input.write('gwuygvbcdxdaoxmvtiuu\r\n');
+
+  await expect(answer).resolves.toBe('gwuygvbcdxdaoxmvtiuu');
+  expect(Buffer.concat(outputChunks).toString()).toContain('Type project reference');
+  input.destroy();
+  output.destroy();
+});
+
+it.each(['service key', 'initial password'])('reads a %s without echoing it and restores TTY mode', async (label) => {
+  class FakeTtyInput extends EventEmitter {
+    isTTY = true;
+    rawModes: boolean[] = [];
+    setRawMode(value: boolean) { this.rawModes.push(value); }
+    resume() {}
+    pause() {}
+  }
+
+  const input = new FakeTtyInput();
+  const output = new PassThrough();
+  const outputChunks: Buffer[] = [];
+  output.on('data', (chunk: Buffer) => outputChunks.push(chunk));
+  const secret = 'do-not-echo-this-secret-value';
+  const answer = askHidden(`Enter ${label}`, { input: input as unknown as NodeJS.ReadStream, output });
+  input.emit('data', Buffer.from(secret));
+  input.emit('data', Buffer.from('\r'));
+
+  await expect(answer).resolves.toBe(secret);
+  expect(input.rawModes).toEqual([true, false]);
+  expect(Buffer.concat(outputChunks).toString()).not.toContain(secret);
+  output.destroy();
+});
+
+it('can safely resume hosted admin provisioning without passing or changing a password', async () => {
+  const rpc = vi.fn().mockResolvedValue({ data: 'ready', error: null });
+  await expect(requestHostedAdminProvisioning({ rpc }, 'GITESH_ADMIN')).resolves.toBe('ready');
+  expect(rpc).toHaveBeenCalledWith('provision_hosted_admin', {
+    requested_email: 'admin-gitesh_admin@accounts.khet-kahani.invalid',
+  });
+  expect(JSON.stringify(rpc.mock.calls)).not.toContain('password');
+});
 
 it('allows only the two explicitly authorized administrator IDs', () => {
   expect(normalizeAdminId(' GITESH_ADMIN ')).toBe('gitesh_admin');
