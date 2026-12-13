@@ -1,28 +1,19 @@
-import Image from 'next/image';
+import { readContacts } from '@/lib/contacts/server';
+import { ConnectSection } from '@/components/social-contact';
+import { FounderTeam } from '@/components/founder-team';
+import { readBranding } from '@/lib/administration/branding';
 import { messages } from '@/lib/i18n';
 import { requestLocale } from '@/lib/request-locale';
 
 export default async function About() {
-  const t = messages[await requestLocale()];
-  const founders = [
-    { name: 'GITESH MANGULLE', role: t.founder, photo: '/branding/founder.jpeg' },
-    { name: 'RITESH MANGULLE', role: t.cofounder, photo: '/branding/co-founder.jpeg' },
-  ];
-
+  const [locale, contacts] = await Promise.all([requestLocale(), readContacts()]);
+  const t = messages[locale];
   return (
     <section className="container section">
       <h1>{t.about}</h1>
       <p className="measure muted">{t.mission}</p>
-      <div className="card-grid founder-grid">
-        {founders.map(({ name, role, photo }) => (
-          <article className="card founder" key={name}>
-            <Image src={photo} alt="" width={128} height={128} unoptimized />
-            <h2 lang="en">{name}</h2>
-            <p className="muted">{role}</p>
-          </article>
-        ))}
-      </div>
-    </section>
+      <FounderTeam locale={locale} contacts={contacts} branding={await readBranding()} />
+    <ConnectSection contacts={contacts} locale={locale} /></section>
   );
 }
 

@@ -3,40 +3,48 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": ">=24.7.0"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev-local.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:local-auth": "node scripts/test-local.mjs",
+    "optimize:static-images": "node scripts/optimize-static-assets.mjs",
+    "provision:hosted-admin": "node scripts/provision-hosted-admin.mjs",
+    "dev:hosted": "next dev",
+    "recover:local": "node scripts/recover-local.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/noto-sans-devanagari": "^5.2.0",
+    "@supabase/ssr": "^0.9.0",
+    "@supabase/supabase-js": "^2.99.0",
+    "leaflet": "1.9.4",
+    "lucide-react": "^0.577.0",
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "lucide-react": "^0.577.0",
-    "@supabase/ssr": "^0.9.0",
-    "@supabase/supabase-js": "^2.99.0",
-    "@fontsource-variable/inter": "^5.2.0",
-    "@fontsource-variable/noto-sans-devanagari": "^5.2.0"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.4.0",
+    "@playwright/test": "^1.58.0",
     "@tailwindcss/postcss": "^4.1.0",
-    "tailwindcss": "^4.1.0",
-    "typescript": "~5.9.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/leaflet": "1.9",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.0.0",
-    "vitest": "^4.1.0",
-    "@testing-library/react": "^16.3.0",
     "jsdom": "^28.0.0",
-    "@playwright/test": "^1.58.0",
-    "@electric-sql/pglite": "^0.4.0"
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.0",
+    "vitest": "^4.1.0"
   }
 }

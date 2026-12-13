@@ -27,12 +27,14 @@ for (const width of [320, 375, 425, 1440]) {
   });
 }
 
-test('original branding files load and contact links to Instagram', async ({ page }) => {
+test('original branding files remain available and contact links to Instagram', async ({ page }) => {
   await page.goto('/about');
   for (const src of ['/branding/logo.png', '/branding/founder.jpeg', '/branding/co-founder.jpeg']) {
-    expect(await page.locator(`img[src="${src}"]`).evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
+    const response = await page.request.get(src);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toMatch(/^image\//);
   }
   await page.goto('/contact');
-  await expect(page.getByRole('link', { name: /Instagram/ })).toHaveAttribute('href', 'https://www.instagram.com/khet_kahani/');
+  await expect(page.locator('main a[href*="instagram.com"]')).toHaveAttribute('href', 'https://www.instagram.com/khet_kahani/');
 });
 

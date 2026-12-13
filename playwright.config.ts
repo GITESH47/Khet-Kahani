@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
@@ -7,5 +8,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run start -- --hostname 127.0.0.1 --port 3161',
     url: 'http://127.0.0.1:3161',
+    env: { CAPTCHA_SECRET: randomBytes(32).toString('hex') },
   },
 });
