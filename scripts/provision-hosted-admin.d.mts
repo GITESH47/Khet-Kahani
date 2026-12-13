@@ -3,6 +3,7 @@ export function validateProjectRef(value: unknown): string;
 export function validateProjectUrl(value: string, projectRef: string): string;
 export function isValidInitialAdminPassword(value: unknown): boolean;
 export function isServiceSecret(value: unknown): boolean;
+export function formatProvisioningFailure(stage: unknown, error: unknown): string;
 export function askVisible(question: string, options?: { input?: NodeJS.ReadableStream; output?: NodeJS.WritableStream }): Promise<string>;
 export function askHidden(question: string, options?: {
   input?: NodeJS.ReadableStream & { isTTY?: boolean; setRawMode?: (mode: boolean) => unknown };

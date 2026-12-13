@@ -12,7 +12,25 @@ const safeErrorCodes = new Set([
   'email_exists', 'user_already_exists', 'PGRST202', 'PGRST116', '22023', '23505', '23514', '42501',
 ]);
 
-class SafeProvisioningError extends Error {}
+class SafeProvisioningError extends Error {
+  constructor(message, stage = 'startup') {
+    super(message);
+    this.stage = stage;
+  }
+}
+const provisioningStages = new Set([
+  'startup', 'project-url', 'project-confirmation', 'service-key', 'migration-and-account-check',
+  'initial-password', 'password-confirmation', 'auth-user-creation', 'admin-role-finalization',
+]);
+let pendingTrailingLineFeed = false;
+
+export function formatProvisioningFailure(stage, error) {
+  const safeStage = provisioningStages.has(stage) ? stage : 'unknown';
+  const detail = error instanceof SafeProvisioningError
+    ? error.message
+    : 'Unexpected failure. Credential values were not logged.';
+  return `Admin provisioning stopped during ${safeStage}: ${detail}`;
+}
 
 function safeErrorCode(value) {
   return typeof value === 'string' && safeErrorCodes.has(value) ? value : 'unknown';
@@ -135,9 +153,19 @@ export async function askHidden(question, { input = process.stdin, output = proc
     };
     onData = (chunk) => {
       const decoded = decoder.write(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-      for (const character of decoded) {
+      for (let index = 0; index < decoded.length; index += 1) {
+        const character = decoded[index];
+        if (pendingTrailingLineFeed) {
+          pendingTrailingLineFeed = false;
+          if (character === '\n') continue;
+        }
         if (character === '\u0003') return finish(new SafeProvisioningError('Credential prompt cancelled.'));
-        if (character === '\r' || character === '\n') return finish();
+        if (character === '\r') {
+          if (decoded[index + 1] === '\n') index += 1;
+          else pendingTrailingLineFeed = true;
+          return finish();
+        }
+        if (character === '\n') return finish();
         if (character === '\u007f' || character === '\b') {
           value = Array.from(value).slice(0, -1).join('');
         } else if (character >= ' ' && character !== '\u007f') {
@@ -202,43 +230,58 @@ async function applyProvisioning({ projectRef, adminId }) {
     throw new SafeProvisioningError('Run --apply in an interactive terminal; no changes have been made.');
   }
 
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-    || await askVisible('Supabase project URL');
-  const url = validateProjectUrl(rawUrl.trim(), projectRef);
-  console.log(`Selected administrator: ${adminId}`);
-  console.log(`Selected project reference: ${projectRef}`);
-  if ((await askVisible('Type the project reference to confirm')).trim() !== projectRef) {
-    throw new SafeProvisioningError('Project confirmation did not match; no changes have been made.');
-  }
-
-  const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-    || await askHidden('Supabase server secret key');
-  if (!isServiceSecret(serviceKey)) throw new SafeProvisioningError('A valid Supabase server secret/service-role key is required.');
-
-  const client = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-
-  // This read/ensure RPC first verifies that the safe migration is installed.
-  // If the identity already exists, it finalizes its role without touching its password.
-  const initialStatus = await requestHostedAdminProvisioning(client, adminId);
-  if (initialStatus === 'ready') {
-    console.log(`Administrator ${adminId} is already provisioned or safely resumed. Its existing password was not changed.`);
-    return;
-  }
-
+  let stage = 'project-url';
   let initialPassword = '';
   let confirmation = '';
   try {
+    const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+      || await askVisible('Supabase project URL');
+    const url = validateProjectUrl(rawUrl.trim(), projectRef);
+    console.log(`Selected administrator: ${adminId}`);
+    console.log(`Selected project reference: ${projectRef}`);
+
+    stage = 'project-confirmation';
+    if ((await askVisible('Type the project reference to confirm')).trim() !== projectRef) {
+      throw new SafeProvisioningError('Project confirmation did not match; no changes have been made.');
+    }
+
+    stage = 'service-key';
+    const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+      || await askHidden('Supabase server secret key');
+    if (!isServiceSecret(serviceKey)) {
+      throw new SafeProvisioningError('A valid Supabase server secret/service-role key is required.');
+    }
+
+    const client = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+
+    // This read/ensure RPC first verifies that the safe migration is installed.
+    // If the identity already exists, it finalizes its role without touching its password.
+    stage = 'migration-and-account-check';
+    console.log('Checking the hosted-admin migration and account state.');
+    const initialStatus = await requestHostedAdminProvisioning(client, adminId);
+    if (initialStatus === 'ready') {
+      console.log(`Administrator ${adminId} is already provisioned or safely resumed. Its existing password was not changed.`);
+      return;
+    }
+
+    stage = 'initial-password';
+    console.log('No matching admin identity was found. Enter a new initial password when prompted.');
     initialPassword = await askHidden('Enter a new initial password (16–72 UTF-8 bytes; input is hidden)');
     if (!isValidInitialAdminPassword(initialPassword)) {
       throw new SafeProvisioningError('Use an initial password between 16 and 72 UTF-8 bytes.');
     }
+    console.log('Initial password received. Enter it again to confirm.');
+
+    stage = 'password-confirmation';
     confirmation = await askHidden('Enter the initial password again');
     if (initialPassword !== confirmation) {
       throw new SafeProvisioningError('The password entries did not match; no changes have been made.');
     }
 
+    stage = 'auth-user-creation';
+    console.log('Password confirmation accepted. Creating the Auth identity.');
     let created;
     try {
       created = await client.auth.admin.createUser({
@@ -258,6 +301,7 @@ async function applyProvisioning({ projectRef, adminId }) {
     if (created?.error) {
       const code = safeErrorCode(created.error.code);
       if (code === 'email_exists' || code === 'user_already_exists') {
+        stage = 'admin-role-finalization';
         const resumedStatus = await requestHostedAdminProvisioning(client, adminId);
         if (resumedStatus === 'ready') {
           console.log(`Administrator ${adminId} is already provisioned or safely resumed. Its existing password was not changed.`);
@@ -270,11 +314,18 @@ async function applyProvisioning({ projectRef, adminId }) {
       throw new SafeProvisioningError('Auth creation returned no account. Rerun safely to inspect before retrying.');
     }
 
+    stage = 'admin-role-finalization';
+    console.log('Auth identity created. Finalizing the admin role.');
     const finalStatus = await requestHostedAdminProvisioning(client, adminId);
     if (finalStatus !== 'ready') {
       throw new SafeProvisioningError('The Auth identity exists but role finalization is pending. Rerun after checking the database migration; do not delete the identity.');
     }
     console.log(`Provisioned ${adminId}. Its first login will require password rotation. Deliver the initial password privately; this tool did not save or print it.`);
+  } catch (error) {
+    const detail = error instanceof SafeProvisioningError
+      ? error.message
+      : 'Unexpected failure. Credential values were not logged.';
+    throw new SafeProvisioningError(detail, stage);
   } finally {
     initialPassword = '';
     confirmation = '';
@@ -294,11 +345,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error) => {
-    if (error instanceof SafeProvisioningError) {
-      console.error(`Admin provisioning stopped: ${error.message}`);
-    } else {
-      console.error('Admin provisioning stopped unexpectedly. Credential values were not logged.');
-    }
+    console.error(formatProvisioningFailure(error?.stage, error));
     process.exitCode = 1;
   });
 }

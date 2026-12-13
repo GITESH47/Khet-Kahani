@@ -6,12 +6,13 @@ Provisioning fix verified 13 December 2026 on the C: working copy with Node.js 2
 | --- | --- |
 | ESLint | Passed |
 | Strict TypeScript | Passed |
-| Vitest | 80 passed across 16 files |
+| Vitest | 82 passed across 16 files |
 | Public UI and responsive Playwright suite | 21 passed against the production build |
 | Local authentication and role workflow suite | 7 passed against the production build |
 | Restart persistence workflow | 1 passed after starting a new server process with the same isolated database |
 | Next.js production build | Passed with Webpack; all 30 generated pages completed |
-| Admin prompt TTY check | Windows terminal hidden-input test passed; dummy input was not echoed |
+| Admin prompt TTY check | Two-prompt Windows ConPTY smoke passed; dummy values were not echoed. A PowerShell 7 executable was unavailable for a host-specific run. |
+| Split-CRLF prompt regression | Passed; a trailing LF from the password prompt is ignored by the confirmation prompt |
 | Hosted admin migration | Idempotency and role-conflict tests passed in isolated PGlite |
 | npm production dependency audit | Passed; 0 vulnerabilities reported |
 | Original branding | Logo and both founder portraits have matching SHA-256 hashes against the read-only D: reference copy |

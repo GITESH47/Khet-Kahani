@@ -22,7 +22,7 @@ The migration chain currently contains 20 files. The newest migration adds idemp
 
 ## Verification
 
-The current C: working copy passed lint, strict TypeScript, the Webpack production build, and 80 unit tests after the provisioning-prompt fix. The prior read-only production check was against the previously linked project, not the project reference in the failed command. No production data was changed. See [the test report](docs/TEST_REPORT.md) and [performance report](docs/PERFORMANCE.md) for scope and limits.
+The current C: working copy passed lint, strict TypeScript, the Webpack production build, and 82 unit tests after the provisioning-prompt fixes. The prior read-only production check was against the previously linked project, not the project reference in the failed command. No production data was changed. See [the test report](docs/TEST_REPORT.md) and [performance report](docs/PERFORMANCE.md) for scope and limits.
 
 ## Hosted acceptance still needed
 
