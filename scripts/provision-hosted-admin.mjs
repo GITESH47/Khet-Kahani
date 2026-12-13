@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { createInterface } from 'node:readline';
+import { createInterface as createPromiseInterface } from 'node:readline/promises';
+import { StringDecoder } from 'node:string_decoder';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -7,17 +8,30 @@ const administrators = new Map([
   ['gitesh_admin', 'GITESH MANGULLE'],
   ['ritesh_admin', 'RITESH MANGULLE'],
 ]);
+const safeErrorCodes = new Set([
+  'email_exists', 'user_already_exists', 'PGRST202', 'PGRST116', '22023', '23505', '23514', '42501',
+]);
+
+class SafeProvisioningError extends Error {}
+
+function safeErrorCode(value) {
+  return typeof value === 'string' && safeErrorCodes.has(value) ? value : 'unknown';
+}
+
+function safeFailure(message, code) {
+  return new SafeProvisioningError(`${message} (code: ${safeErrorCode(code)})`);
+}
 
 export function normalizeAdminId(value) {
-  if (typeof value !== 'string') throw new Error('Use one of the authorized administrator IDs.');
+  if (typeof value !== 'string') throw new SafeProvisioningError('Use one of the authorized administrator IDs.');
   const adminId = value.trim().toLowerCase();
-  if (!administrators.has(adminId)) throw new Error('Use one of the authorized administrator IDs.');
+  if (!administrators.has(adminId)) throw new SafeProvisioningError('Use one of the authorized administrator IDs.');
   return adminId;
 }
 
 export function validateProjectRef(value) {
   if (typeof value !== 'string' || !/^[a-z0-9]{20}$/.test(value)) {
-    throw new Error('Provide the 20-character Supabase project reference.');
+    throw new SafeProvisioningError('Provide the 20-character Supabase project reference.');
   }
   return value;
 }
@@ -27,11 +41,11 @@ export function validateProjectUrl(value, projectRef) {
   try {
     url = new URL(value);
   } catch {
-    throw new Error('Provide the Supabase HTTPS project URL.');
+    throw new SafeProvisioningError('Provide the Supabase HTTPS project URL.');
   }
   if (url.protocol !== 'https:' || url.hostname !== `${projectRef}.supabase.co`
     || url.port || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('The Supabase URL must match the explicitly selected project reference.');
+    throw new SafeProvisioningError('The Supabase URL must match the explicitly selected project reference.');
   }
   return url.origin;
 }
@@ -63,29 +77,117 @@ export function parseProvisionArgs(args) {
       continue;
     }
     if (argument === '--apply') {
-      if (result.apply) throw new Error('Do not repeat --apply.');
+      if (result.apply) throw new SafeProvisioningError('Do not repeat --apply.');
       result.apply = true;
       continue;
     }
     if (argument === '--project-ref' || argument === '--admin-id') {
       const value = args[index + 1];
-      if (!value || value.startsWith('--')) throw new Error(`${argument} requires a value.`);
+      if (!value || value.startsWith('--')) throw new SafeProvisioningError(`${argument} requires a value.`);
       if (argument === '--project-ref') {
-        if (result.projectRef) throw new Error('Do not repeat --project-ref.');
+        if (result.projectRef) throw new SafeProvisioningError('Do not repeat --project-ref.');
         result.projectRef = validateProjectRef(value);
       } else {
-        if (result.adminId) throw new Error('Do not repeat --admin-id.');
+        if (result.adminId) throw new SafeProvisioningError('Do not repeat --admin-id.');
         result.adminId = normalizeAdminId(value);
       }
       index += 1;
       continue;
     }
-    throw new Error(`Unknown option: ${argument}`);
+    throw new SafeProvisioningError('Unknown option. Use --help to see supported arguments.');
   }
   if (!result.help && (!result.projectRef || !result.adminId)) {
-    throw new Error('Both --project-ref and --admin-id are required.');
+    throw new SafeProvisioningError('Both --project-ref and --admin-id are required.');
   }
   return result;
+}
+
+export async function askVisible(question, { input = process.stdin, output = process.stdout } = {}) {
+  const terminal = createPromiseInterface({ input, output, historySize: 0 });
+  try {
+    return await terminal.question(question);
+  } finally {
+    terminal.close();
+  }
+}
+
+export async function askHidden(question, { input = process.stdin, output = process.stdout } = {}) {
+  if (!input.isTTY || typeof input.setRawMode !== 'function') {
+    throw new SafeProvisioningError('Run --apply in an interactive terminal so credentials can be entered without echo.');
+  }
+
+  const decoder = new StringDecoder('utf8');
+  let onData;
+  let onEnd;
+  let onError;
+  let rawModeEnabled = false;
+  const answer = new Promise((resolveAnswer, rejectAnswer) => {
+    let value = '';
+    let settled = false;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      input.off('data', onData);
+      input.off('end', onEnd);
+      input.off('error', onError);
+      if (error) rejectAnswer(error);
+      else resolveAnswer(value);
+    };
+    onData = (chunk) => {
+      const decoded = decoder.write(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      for (const character of decoded) {
+        if (character === '\u0003') return finish(new SafeProvisioningError('Credential prompt cancelled.'));
+        if (character === '\r' || character === '\n') return finish();
+        if (character === '\u007f' || character === '\b') {
+          value = Array.from(value).slice(0, -1).join('');
+        } else if (character >= ' ' && character !== '\u007f') {
+          value += character;
+        }
+      }
+    };
+    onEnd = () => finish(new SafeProvisioningError('Credential input ended before the prompt was completed.'));
+    onError = () => finish(new SafeProvisioningError('Credential input failed.'));
+    input.on('data', onData);
+    input.once('end', onEnd);
+    input.once('error', onError);
+  });
+
+  try {
+    input.setRawMode(true);
+    rawModeEnabled = true;
+    input.resume();
+    output.write(`${question}: `);
+    return await answer;
+  } finally {
+    input.off('data', onData);
+    input.off('end', onEnd);
+    input.off('error', onError);
+    try {
+      if (rawModeEnabled) input.setRawMode(false);
+    } finally {
+      input.pause();
+      output.write('\n');
+    }
+  }
+}
+
+export async function requestHostedAdminProvisioning(client, adminId) {
+  const normalizedAdminId = normalizeAdminId(adminId);
+  const email = `admin-${normalizedAdminId}@accounts.khet-kahani.invalid`;
+  let result;
+  try {
+    result = await client.rpc('provision_hosted_admin', { requested_email: email });
+  } catch {
+    throw new SafeProvisioningError('Hosted admin provisioning could not be confirmed. Existing credentials were not changed.');
+  }
+
+  if (result?.error) {
+    throw safeFailure('Hosted admin provisioning stopped safely; review the account and database migration before retrying', result.error.code);
+  }
+  if (result?.data !== 'missing' && result?.data !== 'ready') {
+    throw new SafeProvisioningError('Hosted admin provisioning returned an unexpected status. No credentials were logged.');
+  }
+  return result.data;
 }
 
 function usage() {
@@ -95,106 +197,88 @@ function usage() {
   console.log('Applying requires an interactive terminal, explicit project-ref confirmation, and a hidden initial-password prompt.');
 }
 
-function askVisible(question) {
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  return terminal.question(question).finally(() => terminal.close());
-}
-
-function askHidden(question) {
-  const input = process.stdin;
-  if (!input.isTTY || typeof input.setRawMode !== 'function') {
-    throw new Error('Run --apply from an interactive terminal so secrets can be entered without echo.');
-  }
-
-  return new Promise((resolvePromise, rejectPromise) => {
-    let value = '';
-    const finish = (error) => {
-      input.off('data', onData);
-      input.setRawMode(false);
-      input.pause();
-      process.stdout.write('\n');
-      if (error) rejectPromise(error);
-      else resolvePromise(value);
-    };
-    const onData = (chunk) => {
-      for (const character of chunk.toString('utf8')) {
-        if (character === '\u0003') return finish(new Error('Provisioning cancelled.'));
-        if (character === '\r' || character === '\n') return finish();
-        if (character === '\u007f' || character === '\b') {
-          value = Array.from(value).slice(0, -1).join('');
-        } else if (character >= ' ' && character !== '\u007f') {
-          value += character;
-        }
-      }
-    };
-
-    process.stdout.write(`${question}: `);
-    input.setRawMode(true);
-    input.resume();
-    input.on('data', onData);
-  });
-}
-
 async function applyProvisioning({ projectRef, adminId }) {
   if (!process.stdin.isTTY || typeof process.stdin.setRawMode !== 'function') {
-    throw new Error('Run --apply from an interactive terminal; no changes have been made.');
+    throw new SafeProvisioningError('Run --apply in an interactive terminal; no changes have been made.');
   }
 
-  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || await askVisible('Supabase project URL');
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+    || await askVisible('Supabase project URL');
   const url = validateProjectUrl(rawUrl.trim(), projectRef);
   console.log(`Selected administrator: ${adminId}`);
   console.log(`Selected project reference: ${projectRef}`);
   if ((await askVisible('Type the project reference to confirm')).trim() !== projectRef) {
-    throw new Error('Project confirmation did not match; no changes have been made.');
+    throw new SafeProvisioningError('Project confirmation did not match; no changes have been made.');
   }
 
-  const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || await askHidden('Supabase server secret key');
-  if (!isServiceSecret(serviceKey)) throw new Error('A valid Supabase server secret/service-role key is required.');
-
-  let initialPassword = await askHidden('Enter the initial password (16–72 characters; it will not be displayed)');
-  if (!isValidInitialAdminPassword(initialPassword)) {
-    initialPassword = '';
-    throw new Error('Use an initial password between 16 and 72 UTF-8 bytes.');
-  }
-  const confirmation = await askHidden('Enter the initial password again');
-  if (initialPassword !== confirmation) {
-    initialPassword = '';
-    throw new Error('The password entries did not match; no changes have been made.');
-  }
+  const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+    || await askHidden('Supabase server secret key');
+  if (!isServiceSecret(serviceKey)) throw new SafeProvisioningError('A valid Supabase server secret/service-role key is required.');
 
   const client = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const email = `admin-${adminId}@accounts.khet-kahani.invalid`;
-  const { data, error } = await client.auth.admin.createUser({
-    email,
-    password: initialPassword,
-    email_confirm: true,
-    user_metadata: { full_name: administrators.get(adminId) },
-    app_metadata: { khet_kind: 'admin' },
-  });
-  initialPassword = '';
-  if (error || !data.user) {
-    const code = error?.code ?? 'unknown';
-    if (code === 'email_exists' || code === 'user_already_exists') {
-      throw new Error('This Auth identity already exists. It was not promoted, overwritten, or deleted.');
-    }
-    throw new Error(`Supabase Auth user creation failed (code: ${code}).`);
+
+  // This read/ensure RPC first verifies that the safe migration is installed.
+  // If the identity already exists, it finalizes its role without touching its password.
+  const initialStatus = await requestHostedAdminProvisioning(client, adminId);
+  if (initialStatus === 'ready') {
+    console.log(`Administrator ${adminId} is already provisioned or safely resumed. Its existing password was not changed.`);
+    return;
   }
 
-  const { error: roleError } = await client.rpc('provision_password_account', {
-    identity: data.user.id,
-    requested_role: 'admin',
-  });
-  if (roleError) {
-    const { error: cleanupError } = await client.auth.admin.deleteUser(data.user.id);
-    if (cleanupError) {
-      throw new Error(`Role provisioning failed (code: ${roleError.code ?? 'unknown'}); Auth-user rollback also failed (code: ${cleanupError.code ?? 'unknown'}). Check this new identity before retrying.`);
+  let initialPassword = '';
+  let confirmation = '';
+  try {
+    initialPassword = await askHidden('Enter a new initial password (16–72 UTF-8 bytes; input is hidden)');
+    if (!isValidInitialAdminPassword(initialPassword)) {
+      throw new SafeProvisioningError('Use an initial password between 16 and 72 UTF-8 bytes.');
     }
-    throw new Error(`Role provisioning failed (code: ${roleError.code ?? 'unknown'}); the newly created Auth user was rolled back.`);
-  }
+    confirmation = await askHidden('Enter the initial password again');
+    if (initialPassword !== confirmation) {
+      throw new SafeProvisioningError('The password entries did not match; no changes have been made.');
+    }
 
-  console.log(`Provisioned ${adminId}. Its first login will require password rotation. Deliver the initial password privately; this tool did not save or print it.`);
+    let created;
+    try {
+      created = await client.auth.admin.createUser({
+        email: `admin-${adminId}@accounts.khet-kahani.invalid`,
+        password: initialPassword,
+        email_confirm: true,
+        user_metadata: { full_name: administrators.get(adminId) },
+        app_metadata: { khet_kind: 'admin' },
+      });
+    } catch {
+      throw new SafeProvisioningError('Auth creation could not be confirmed. Rerun safely to resume; credentials were not logged.');
+    } finally {
+      initialPassword = '';
+      confirmation = '';
+    }
+
+    if (created?.error) {
+      const code = safeErrorCode(created.error.code);
+      if (code === 'email_exists' || code === 'user_already_exists') {
+        const resumedStatus = await requestHostedAdminProvisioning(client, adminId);
+        if (resumedStatus === 'ready') {
+          console.log(`Administrator ${adminId} is already provisioned or safely resumed. Its existing password was not changed.`);
+          return;
+        }
+      }
+      throw safeFailure('Supabase did not create the administrator Auth identity', code);
+    }
+    if (!created?.data?.user) {
+      throw new SafeProvisioningError('Auth creation returned no account. Rerun safely to inspect before retrying.');
+    }
+
+    const finalStatus = await requestHostedAdminProvisioning(client, adminId);
+    if (finalStatus !== 'ready') {
+      throw new SafeProvisioningError('The Auth identity exists but role finalization is pending. Rerun after checking the database migration; do not delete the identity.');
+    }
+    console.log(`Provisioned ${adminId}. Its first login will require password rotation. Deliver the initial password privately; this tool did not save or print it.`);
+  } finally {
+    initialPassword = '';
+    confirmation = '';
+  }
 }
 
 async function main() {
@@ -210,7 +294,11 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error) => {
-    console.error(`Admin provisioning stopped: ${error instanceof Error ? error.message : 'unexpected error'}`);
+    if (error instanceof SafeProvisioningError) {
+      console.error(`Admin provisioning stopped: ${error.message}`);
+    } else {
+      console.error('Admin provisioning stopped unexpectedly. Credential values were not logged.');
+    }
     process.exitCode = 1;
   });
 }

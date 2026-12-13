@@ -13,7 +13,7 @@ beforeAll(async () => {
   db = await marketplaceDb(['20261201000500_shops','20261201000600_engagement','20261201000700_admin',
     '20261201000800_branding','20261201000900_policy_acceptance','20261201001000_locations',
     '20261201001100_hardening','20261201001200_gallery','20261201001300_marketplace_views',
-    '20261201001400_contacts','20261201001500_password_auth']);
+    '20261201001400_contacts','20261201001500_password_auth','20261213000100_hosted_admin_provisioning']);
   await db.query("insert into auth.users(id,raw_app_meta_data) values ($1,'{\"khet_kind\":\"admin\"}')", [admin]);
   await db.exec('set role service_role');
   await db.query("select public.provision_password_account($1,'admin')", [admin]);
@@ -105,4 +105,56 @@ it('provisions both marketplace roles without a verified phone and restricts pro
     for (const entry of records) await db.query('select public.provision_password_account($1,$2)', entry);
   } finally { await db.exec('reset role'); }
   expect((await db.query('select count(*)::int as count from public.account_policy_acceptance')).rows).toEqual([{ count: 2 }]);
+});
+
+it('safely resumes hosted admin provisioning, preserves an existing role state, and rejects role conflicts', async () => {
+  const email = 'admin-gitesh_admin@accounts.khet-kahani.invalid';
+  const identity = '00000000-0000-0000-0000-000000000005';
+  const conflictEmail = 'admin-ritesh_admin@accounts.khet-kahani.invalid';
+  const conflictIdentity = '00000000-0000-0000-0000-000000000006';
+
+  await db.exec('set role service_role');
+  try {
+    expect((await db.query('select public.provision_hosted_admin($1) as status', [email])).rows)
+      .toEqual([{ status: 'missing' }]);
+  } finally { await db.exec('reset role'); }
+  expect((await db.query('select count(*)::int as count from public.account_roles where user_id=$1', [identity])).rows)
+    .toEqual([{ count: 0 }]);
+
+  const adminMetadata = JSON.stringify({ khet_kind: 'admin' });
+  await db.query('insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values ($1,$2,now(),$3::jsonb)',
+    [identity, email, adminMetadata]);
+  await db.exec('set role service_role');
+  try {
+    expect((await db.query('select public.provision_hosted_admin($1) as status', [email])).rows)
+      .toEqual([{ status: 'ready' }]);
+  } finally { await db.exec('reset role'); }
+
+  expect((await db.query('select role from public.account_roles where user_id=$1', [identity])).rows)
+    .toEqual([{ role: 'admin' }]);
+  const rotationState = (await db.query('select ready_at from public.admin_password_state where user_id=$1', [identity])).rows[0];
+  expect(rotationState).toEqual({ ready_at: null });
+
+  const readyAt = new Date('2026-12-13T08:00:00.000Z');
+  await db.query('update public.admin_password_state set ready_at=$2 where user_id=$1', [identity, readyAt]);
+  await db.exec('set role service_role');
+  try {
+    expect((await db.query('select public.provision_hosted_admin($1) as status', [email])).rows)
+      .toEqual([{ status: 'ready' }]);
+  } finally { await db.exec('reset role'); }
+  expect((await db.query('select ready_at from public.admin_password_state where user_id=$1', [identity])).rows[0])
+    .toEqual({ ready_at: readyAt });
+
+  await db.query('insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values ($1,$2,now(),$3::jsonb)',
+    [conflictIdentity, conflictEmail, adminMetadata]);
+  await db.query("insert into public.account_roles(user_id,role) values ($1,'farmer')", [conflictIdentity]);
+  await db.exec('set role service_role');
+  try {
+    await expect(db.query('select public.provision_hosted_admin($1)', [conflictEmail]))
+      .rejects.toMatchObject({ code: '23514' });
+  } finally { await db.exec('reset role'); }
+  expect((await db.query('select role from public.account_roles where user_id=$1', [conflictIdentity])).rows)
+    .toEqual([{ role: 'farmer' }]);
+  expect((await db.query('select count(*)::int as count from public.admin_password_state where user_id=$1', [conflictIdentity])).rows)
+    .toEqual([{ count: 0 }]);
 });

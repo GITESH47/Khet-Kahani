@@ -13,7 +13,7 @@ export async function marketplaceDb(extra: string[] = []) {
     create role authenticated;
     create role service_role bypassrls;
     create schema auth;
-    create table auth.users (id uuid primary key, email text unique, phone_confirmed_at timestamptz, phone text, raw_app_meta_data jsonb);
+    create table auth.users (id uuid primary key, email text unique, email_confirmed_at timestamptz, phone_confirmed_at timestamptz, phone text, raw_app_meta_data jsonb);
     create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users(id), created_at timestamptz not null);
     create function auth.jwt() returns jsonb language sql stable
       as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
@@ -34,11 +34,14 @@ export async function marketplaceDb(extra: string[] = []) {
     grant select on storage.objects to anon;
     grant select, insert, delete on storage.objects to authenticated;
   `);
+  const applyHostedAdminMigration = extra.includes('20261213000100_hosted_admin_provisioning');
+  const additional = extra.filter((name) => name !== '20261213000100_hosted_admin_provisioning');
   const migrations = [
-    '20261201000100_foundation', '20261201000200_authentication', '20261201000300_mandi', '20261201000400_seeds', ...extra,
+    '20261201000100_foundation', '20261201000200_authentication', '20261201000300_mandi', '20261201000400_seeds', ...additional,
     '20261201001600_seed_listing_search',
   ];
   if (extra.includes('20261201000500_shops')) migrations.push('20261201001700_shop_profile_search', '20261201001800_fix_shop_photo_visibility');
+  if (applyHostedAdminMigration) migrations.push('20261213000100_hosted_admin_provisioning');
   for (const name of migrations) {
     await db.exec(await readFile(`supabase/migrations/${name}.sql`, 'utf8'));
   }

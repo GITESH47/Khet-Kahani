@@ -18,7 +18,7 @@ The home response was `private, no-cache, no-store` and `X-Vercel-Cache: MISS`. 
 
 The largest image was the original 1,177,702-byte `public/branding/logo.png`, downloaded in full for a 48 px header logo. The hero JPEG was another 169,628 bytes. The original founder portraits were 34,497 and 169,837 bytes. In the browser run, the logo and hero transfers each took about 19 seconds; the run's LCP was 22.1 seconds. This identifies the oversized public images as the strongest directly measured asset issue. The JS bundle was not the largest transfer.
 
-The Supabase production migration history matches all 19 local migrations. The read-only Supabase performance advisor returned no findings. `pg_stat_statements` is not available in the project, so a top-query latency profile could not be collected. No database migration or index change was justified by the available evidence.
+At the time of the performance baseline, the Supabase production migration history matched all 19 then-current migrations. The read-only Supabase performance advisor returned no findings. `pg_stat_statements` is not available in the project, so a top-query latency profile could not be collected. A later, function-only migration adds safe idempotent admin provisioning; it has not been applied to production from this checkout.
 
 ## Changes made
 

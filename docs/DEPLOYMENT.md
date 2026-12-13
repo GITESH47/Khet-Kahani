@@ -20,7 +20,7 @@ No Vercel project is linked in this checkout, and its deployment environment can
 
 1. Set the Node.js version to 24.x. Keep the standard Next.js framework preset, install command `npm ci`, and build command `npm run build`; no custom `vercel.json` is required.
 2. Add the five authentication variables in [Supabase setup](SUPABASE_SETUP.md) to **Production**. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` before the build. Keep `SUPABASE_SECRET_KEY`, `CAPTCHA_SECRET`, and `ACCOUNT_RECOVERY_SECRET` server-only. Add `NEXT_PUBLIC_SITE_URL` and `MANDI_CLEANUP_SECRET` for their respective features.
-3. Apply and verify all 19 Supabase migrations with the CLI commands in [Supabase setup](SUPABASE_SETUP.md). Enable Supabase Email/password authentication and disable public Supabase signups; Khet Kahani creates confirmed synthetic-email accounts through its protected server action.
+3. Apply and verify all 20 Supabase migrations with the CLI commands in [Supabase setup](SUPABASE_SETUP.md), including the newest idempotent admin-provisioning migration before creating or resuming an administrator. Enable Supabase Email/password authentication and disable public Supabase signups; Khet Kahani creates confirmed synthetic-email accounts through its protected server action.
 4. Deploy a new Production build after saving the environment variables. Existing Vercel deployments do not pick up changed variables. Use a separate Supabase staging project for Preview deployments.
 5. On staging, register and sign in with a farmer and shopkeeper account, verify the role-specific dashboard/profile onboarding, reload to confirm the session cookie persists, and test logout and a protected route before promoting the release.
 
