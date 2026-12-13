@@ -7,7 +7,7 @@ import { Sprout, Store, ClipboardList } from 'lucide-react';
 import { readBranding } from '@/lib/administration/branding';
 import { authMessages } from '@/lib/auth/messages';
 import { messages } from '@/lib/i18n';
-import { readMandis, readRates } from '@/lib/mandi/data';
+import { readMandis, readRatesForDate } from '@/lib/mandi/data';
 import { kolkataDate, mandiName } from '@/lib/mandi/model';
 import { presentation } from '@/lib/presentation';
 import { createSupabasePublicClient, getSupabaseConfig } from '@/lib/supabase/server';
@@ -20,19 +20,19 @@ const crops = [
 ];
 
 export default async function Home() {
+  const today = kolkataDate();
   const [locale, contacts] = await Promise.all([requestLocale(), readContacts()]);
   const t = messages[locale];
   const content = presentation[locale];
   const auth = authMessages[locale];
   const client = getSupabaseConfig() ? createSupabasePublicClient() : null;
-  const [branding, allMandis, recentSeeds, recentShops] = await Promise.all([
+  const [branding, allMandis, recentSeeds, recentShops, rates] = await Promise.all([
     readBranding(),
     readMandis(),
     client?.from('seed_listings').select('id,farmer_id,seed_name,district').eq('status', 'available').order('created_at', { ascending: false }).limit(3),
     client?.from('shops').select('id,name,district').order('name').limit(3),
+    readRatesForDate(today),
   ]);
-  const today = kolkataDate();
-  const rates = await readRates((allMandis ?? []).slice(0, 24).map((mandi) => mandi.id), today);
   const districts = [...new Set((allMandis ?? []).map(({ district }) => district))].sort().slice(0, 15);
   const services = [
     { title: t.mandi, description: t.mandiText, href: '/mandi?today=1', Icon: ClipboardList, addHref: '', searchLabel: '', addLabel: '' },
@@ -60,7 +60,7 @@ export default async function Home() {
             </div>
           </div>
           <figure className="hero-picture">
-            <Image src="/images/indian-farm-field.jpg" alt={content.photo} width={1280} height={960} preload unoptimized className="h-full w-full object-cover" />
+            <Image src="/optimized/farm-field.e61c984cdc1c.webp" alt={content.photo} width={1280} height={853} preload unoptimized className="h-full w-full object-cover" />
             <figcaption className="hero-credit">
               <a href="https://commons.wikimedia.org/wiki/File:Indian_Farm_land.jpg">{content.credit}</a>
               {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>

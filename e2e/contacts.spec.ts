@@ -8,12 +8,15 @@ for (const width of [320, 1280]) {
     await page.goto('/contact');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('संपर्क करें');
     const main = page.locator('main');
-    for (const [name, phone, slug] of [
-      ['GITESH MANGULLE', '919203705045', 'founder'],
-      ['RITESH MANGULLE', '919644705045', 'co-founder'],
+    for (const [name, phone, image] of [
+      ['GITESH MANGULLE', '919203705045', '/optimized/founder.4dde2e826a64.webp'],
+      ['RITESH MANGULLE', '919644705045', '/optimized/co-founder.47e11c5fbddd.webp'],
     ]) {
       const card = main.locator('article').filter({ hasText: name });
-      await expect(card.locator('img')).toHaveAttribute('src', `/branding/${slug}.jpeg`);
+      const photo = card.locator('img');
+      await expect(photo).toHaveAttribute('src', image);
+      await photo.scrollIntoViewIfNeeded();
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
       await expect(card.locator('a[href^="tel:"]')).toHaveAttribute('href', `tel:+${phone}`);
       await expect(card.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', `https://wa.me/${phone}`);
     }

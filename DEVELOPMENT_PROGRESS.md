@@ -22,10 +22,10 @@ The migration chain currently contains 19 files. Database tables, authorization 
 
 ## Verification
 
-The current C: working copy passed lint, strict TypeScript, the production build, 69 unit tests, 21 public UI and responsive browser tests, and eight isolated local authentication and persistence browser workflows. See [the test report](docs/TEST_REPORT.md) for scope and limitations.
+The current C: working copy passed lint, strict TypeScript, the production build, 75 unit tests, 21 public UI and responsive browser tests, and eight isolated local authentication and persistence browser workflows. Production was checked read-only: all 19 migrations are applied, but no administrator identities or roles exist. The guarded hosted-admin provisioning tool is ready but has not been run against production. See [the test report](docs/TEST_REPORT.md) and [performance report](docs/PERFORMANCE.md) for scope and limits.
 
 ## Hosted acceptance still needed
 
-No Supabase credentials were present in the repository, and no hosted project was connected. Before release, an operator with an approved staging project must apply the 19 migrations, configure Auth and Storage, provision and rotate admin credentials, and verify hosted registration, recovery, object cleanup, and the maintenance schedule. These steps are described in [Supabase setup](docs/SUPABASE_SETUP.md), [Authentication](docs/AUTHENTICATION.md), and [Deployment](docs/DEPLOYMENT.md).
+The Supabase CLI is connected to production for read-only checks, but the Vercel project and app environment variables are not linked in this checkout. The production migration history is current; no administrator account is provisioned. Deploy the code, then an authorized operator must explicitly provision each admin through the guarded tool, rotate each initial password at first login, and verify hosted registration, recovery, object cleanup, and the maintenance schedule. These steps are described in [Supabase setup](docs/SUPABASE_SETUP.md), [Authentication](docs/AUTHENTICATION.md), and [Deployment](docs/DEPLOYMENT.md).
 
 No paid services were activated. The local development backend and the browser-test databases are local-only; the test harness uses temporary isolated data and removes it after each run.

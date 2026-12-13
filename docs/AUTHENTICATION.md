@@ -22,6 +22,15 @@ Enable the Email provider for synthetic-alias password authentication. The app c
 
 The app accepts the current `sb_publishable_...` / `sb_secret_...` keys and the older `anon` / `service_role` JWT keys under their standard environment variable names as a migration aid. Prefer current keys and rotate off legacy keys; keep every service key server-only.
 
-For hosted administrators, trusted project operators provision synthetic email aliases through the Supabase Admin API. Set `khet_kind: admin` in protected app metadata and call `provision_password_account` with each account ID and role `admin`. Use distinct passwords delivered privately and verify first-login rotation in staging. Administrators do not receive a farmer/shopkeeper recovery code; an authorized operator must verify their identity and recover their account through the hosting provider's protected administrative process. Do not migrate an old account to a new claimant based on a matching phone number.
+For hosted administrators, use the explicit provisioning CLI. It accepts only `gitesh_admin` or `ritesh_admin`, requires the provided project reference to match the HTTPS Supabase URL, and defaults to a dry run. Preview first, then apply one identity at a time:
+
+```sh
+npm run provision:hosted-admin -- --project-ref YOUR_PROJECT_REF --admin-id gitesh_admin
+npm run provision:hosted-admin -- --project-ref YOUR_PROJECT_REF --admin-id gitesh_admin --apply
+```
+
+Repeat with `ritesh_admin` only when that account is authorized. Apply mode requires an interactive terminal, a second typed project-reference confirmation, and a hidden initial-password entry and confirmation. The password is not generated, printed, stored, or passed as a command-line argument. Supply `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the process environment, or enter them at the prompts; the server key is never sent to the browser. The tool creates a confirmed Auth identity, marks its protected app metadata as admin, calls the existing service-role-only `provision_password_account` RPC, and relies on the existing forced first-login password rotation. If the Auth identity already exists, it fails without promoting or overwriting it. If the role RPC fails, it deletes only the Auth identity that this run just created and reports a safe error code. It does not modify production unless an operator explicitly selects `--apply` and confirms the project.
+
+Deliver the chosen initial password to the administrator through a private channel. Administrators do not receive a farmer/shopkeeper recovery code; an authorized operator must verify their identity and recover their account through the hosting provider's protected administrative process. Do not migrate an old account to a new claimant based on a matching phone number.
 
 Use `npm run dev:hosted` when developing against your separately configured Supabase project. Use `npm run build` and `npm start` with the approved production environment. [Supabase password authentication](https://supabase.com/docs/guides/auth/passwords) · [Supabase sessions](https://supabase.com/docs/guides/auth/sessions)

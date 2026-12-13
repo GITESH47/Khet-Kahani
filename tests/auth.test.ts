@@ -3,6 +3,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { normalizeIndianMobile } from '../src/lib/auth/model';
+import { authAlias } from '../src/lib/auth/password';
+import { hasSupabaseAuthCookie } from '../src/lib/supabase/cookies';
 
 const verified = '00000000-0000-0000-0000-000000000001';
 const unverified = '00000000-0000-0000-0000-000000000002';
@@ -36,6 +38,19 @@ it.each(['9876543210', '+919876543210', '+91 98765-43210'])('normalizes Indian m
 
 it.each(['1234567890', '+445555555555', '987654321', '9876543210ext1'])('rejects invalid mobile %s', (input) => {
   expect(normalizeIndianMobile(input)).toBeNull();
+});
+
+it('maps only the approved admin IDs to admin Auth identities', () => {
+  expect(authAlias('GITESH_ADMIN', true)).toBe('admin-gitesh_admin@accounts.khet-kahani.invalid');
+  expect(authAlias('ritesh_admin', true)).toBe('admin-ritesh_admin@accounts.khet-kahani.invalid');
+  expect(authAlias('not_an_admin', true)).toBeNull();
+});
+
+it('detects only Supabase session token cookies before checking a session', () => {
+  expect(hasSupabaseAuthCookie([{ name: 'sb-project-auth-token' }])).toBe(true);
+  expect(hasSupabaseAuthCookie([{ name: 'sb-project-auth-token.0' }])).toBe(true);
+  expect(hasSupabaseAuthCookie([{ name: 'khet-kahani-language' }])).toBe(false);
+  expect(hasSupabaseAuthCookie([{ name: 'sb-project-anon-key' }])).toBe(false);
 });
 
 it('lets a verified caller register only one immutable public role', async () => {

@@ -10,6 +10,8 @@ In the Supabase dashboard, create a project in a Free organization. Review the p
 
 Configure password authentication, CAPTCHA, the recovery-code secret and the authorized administrator identities. Review [Authentication](AUTHENTICATION.md) and the variable names in `.env.example`. Keep all server-only keys out of `NEXT_PUBLIC_*` values. Do not enable any paid provider without separate approval.
 
+Provision each hosted administrator through the explicit dry-run-first command in [Authentication](AUTHENTICATION.md). It requires an interactive project confirmation and hidden password prompts; no admin account is created by deployment or registration.
+
 ## Application hosting
 
 ### Vercel

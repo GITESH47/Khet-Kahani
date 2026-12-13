@@ -14,6 +14,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:local-auth": "node scripts/test-local.mjs",
+    "optimize:static-images": "node scripts/optimize-static-assets.mjs",
+    "provision:hosted-admin": "node scripts/provision-hosted-admin.mjs",
     "dev:hosted": "next dev",
     "recover:local": "node scripts/recover-local.mjs"
   },

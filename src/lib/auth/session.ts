@@ -1,10 +1,13 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { getSupabaseConfig, createSupabaseServerClient } from '@/lib/supabase/server';
+import { hasSupabaseAuthCookie } from '@/lib/supabase/cookies';
 import { isAccountRole, normalizeIndianMobile, type AccountRole } from './model';
+import { cookies } from 'next/headers';
 
 export const readAccount = cache(async () => {
   if (!getSupabaseConfig()) return null;
+  if (!hasSupabaseAuthCookie((await cookies()).getAll())) return null;
   const client = await createSupabaseServerClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user) return null;

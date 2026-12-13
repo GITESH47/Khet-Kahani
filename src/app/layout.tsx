@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="site-header">
           <div className="container header-inner">
             <Link className="brand" href="/">
-              <Image src="/branding/logo.png" alt="" width={48} height={48} unoptimized />
+              <Image src="/optimized/logo.86bef3ea75e0.webp" alt="" width={48} height={48} unoptimized />
               <span>{t.title}</span>
             </Link>
             <nav aria-label={t.navigation}>

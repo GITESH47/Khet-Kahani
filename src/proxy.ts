@@ -2,10 +2,11 @@ import { supabaseRequestOptions } from '@/lib/supabase/request-options';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { readSupabaseConfigFromEnvironment } from '@/lib/supabase/config';
+import { hasSupabaseAuthCookie } from '@/lib/supabase/cookies';
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
-  const hasSession = request.cookies.getAll().some(({ name }) => /^sb-.*-auth-token(?:\.\d+)?$/.test(name));
+  const hasSession = hasSupabaseAuthCookie(request.cookies.getAll());
   if (!hasSession) return response;
 
   const config = readSupabaseConfigFromEnvironment();

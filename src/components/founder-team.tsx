@@ -11,8 +11,8 @@ export function FounderTeam({ locale, branding, contacts }: {
 }) {
   const t = messages[locale];
   const members = [
-    { name: 'GITESH MANGULLE', role: t.founder, phone: contacts.founder_phone, whatsapp: contacts.founder_whatsapp, photo: '/branding/founder.jpeg', bio: branding[`founder_${locale}`] },
-    { name: 'RITESH MANGULLE', role: t.cofounder, phone: contacts.cofounder_phone, whatsapp: contacts.cofounder_whatsapp, photo: '/branding/co-founder.jpeg', bio: branding[`cofounder_${locale}`] },
+    { name: 'GITESH MANGULLE', role: t.founder, phone: contacts.founder_phone, whatsapp: contacts.founder_whatsapp, photo: '/optimized/founder.4dde2e826a64.webp', bio: branding[`founder_${locale}`] },
+    { name: 'RITESH MANGULLE', role: t.cofounder, phone: contacts.cofounder_phone, whatsapp: contacts.cofounder_whatsapp, photo: '/optimized/co-founder.47e11c5fbddd.webp', bio: branding[`cofounder_${locale}`] },
   ];
   return (
     <div className="card-grid founder-grid">

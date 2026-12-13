@@ -9,13 +9,14 @@ const folder = await mkdtemp(join(root,'khet-browser-'));
 const env = { ...process.env, KHET_LOCAL_DATA: join(folder,'db'), KHET_LOCAL_ADMIN_FILE:join(folder,'admins.json'),
   KHET_TEST_BUILD:'1', KHET_DB_PORT:'54322', KHET_TEST_PASSWORD:randomBytes(18).toString('base64url')+'A7!',
   KHET_FOUNDER_TEST_PASSWORD:randomBytes(18).toString('base64url')+'A7!', KHET_COFOUNDER_TEST_PASSWORD:randomBytes(18).toString('base64url')+'A7!' };
+const isolatedBuild = process.env.KHET_TEST_BUILD === '1';
 const rawArgs = process.argv.slice(2);
 const production = rawArgs.includes('--production') || process.env.KHET_E2E_PRODUCTION === '1';
 const focusedArgs = rawArgs.filter((arg) => arg !== '--production');
 let stopLocalService;
 
 if (production) {
-  delete env.KHET_TEST_BUILD;
+  if (!isolatedBuild) delete env.KHET_TEST_BUILD;
   env.KHET_E2E_PRODUCTION = '1';
   env.NODE_ENV = 'production';
   process.env.KHET_LOCAL_DATA = env.KHET_LOCAL_DATA;
