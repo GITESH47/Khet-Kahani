@@ -10,10 +10,7 @@ import { shopMessages } from '@/lib/shops/messages';
 import { requestLocale } from '@/lib/request-locale';
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ login?: string; registered?: string }> }) {
-  const account = await requireAccount();
-  const params = await searchParams;
-
-  const locale = await requestLocale();
+  const [account, params, locale] = await Promise.all([requireAccount(), searchParams, requestLocale()]);
   const t = authMessages[locale];
   const title = account.role === 'farmer' ? t.farmerDashboard
     : account.role === 'shopkeeper' ? t.shopkeeperDashboard

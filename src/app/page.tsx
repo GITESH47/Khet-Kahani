@@ -21,18 +21,19 @@ const crops = [
 
 export default async function Home() {
   const today = kolkataDate();
-  const [locale, contacts] = await Promise.all([requestLocale(), readContacts()]);
-  const t = messages[locale];
-  const content = presentation[locale];
-  const auth = authMessages[locale];
   const client = getSupabaseConfig() ? createSupabasePublicClient() : null;
-  const [branding, allMandis, recentSeeds, recentShops, rates] = await Promise.all([
+  const [locale, contacts, branding, allMandis, recentSeeds, recentShops, rates] = await Promise.all([
+    requestLocale(),
+    readContacts(),
     readBranding(),
     readMandis(),
     client?.from('seed_listings').select('id,farmer_id,seed_name,district').eq('status', 'available').order('created_at', { ascending: false }).limit(3),
     client?.from('shops').select('id,name,district').order('name').limit(3),
     readRatesForDate(today),
   ]);
+  const t = messages[locale];
+  const content = presentation[locale];
+  const auth = authMessages[locale];
   const districts = [...new Set((allMandis ?? []).map(({ district }) => district))].sort().slice(0, 15);
   const services = [
     { title: t.mandi, description: t.mandiText, href: '/mandi?today=1', Icon: ClipboardList, addHref: '', searchLabel: '', addLabel: '' },
