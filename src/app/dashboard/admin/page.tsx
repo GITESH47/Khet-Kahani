@@ -23,20 +23,20 @@ type Report = {
 type Audit = { id: number; admin_id: string | null; action: 'suspend' | 'restore' | 'dismiss' | 'resolve' | 'hide' | 'unhide' | 'brand' | 'insert' | 'update' | 'delete'; target_kind: TargetKind | 'account' | 'report' | 'site' | 'mandi' | 'rate'; target_id: string; created_at: string };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ page?: string; login?: string }> }) {
-  const { client } = await requireAccount('admin');
-  const locale = await requestLocale();
+  const [{ client }, locale, params] = await Promise.all([requireAccount('admin'), requestLocale(), searchParams]);
   const t = adminMessages[locale];
-  const params = await searchParams;
   const pageParam = params.page;
   const page = pageParam && /^\d{1,5}$/.test(pageParam) ? Math.max(1, Number(pageParam)) : 1;
 
-  const [{ data: stats }, { data: rawAccounts }, { data: rawReports }, { data: rawAudit }] = await Promise.all([
+  const [{ data: stats }, { data: rawAccounts }, { data: rawReports }, { data: rawAudit }, branding, contacts] = await Promise.all([
     client.rpc('admin_stats'),
     client.rpc('admin_accounts', { page_number: page }),
     client.from('reports').select('id,farmer_id,seed_id,shop_id,product_id,review_id,reason,details').eq('status', 'pending')
       .order('created_at', { ascending: true }).limit(50),
     client.from('admin_audit_logs').select('id,admin_id,action,target_kind,target_id,created_at')
       .order('created_at', { ascending: false }).limit(25),
+    readBranding(),
+    readContacts(),
   ]);
   const accounts = (rawAccounts ?? []) as Account[];
   const reports = (rawReports ?? []) as Report[];
@@ -87,7 +87,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {accounts.length > 20 && <Link className="button button-outline" href={`?page=${page + 1}`}>{seedMessages[locale].next}</Link>}
         </div>
       </section>
-      <div id="site-settings" className="grid gap-5"><BrandingAdmin locale={locale} values={await readBranding()} /><ContactAdmin locale={locale} values={await readContacts()} /></div>
+      <div id="site-settings" className="grid gap-5"><BrandingAdmin locale={locale} values={branding} /><ContactAdmin locale={locale} values={contacts} /></div>
       <section className="card max-w-lg">
         <h2>{t.actions}</h2>
         <ModerationForm locale={locale} operations={['hide','unhide']} />
