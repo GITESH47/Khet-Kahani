@@ -23,13 +23,18 @@ import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = messages[await requestLocale()];
-  return { title: t.title, description: t.intro };
+  return {
+    title: t.title,
+    description: t.intro,
+    appleWebApp: { capable: true, title: 'Khet Kahani', statusBarStyle: 'default' },
+    icons: { apple: '/images/app-192.png' },
+    other: { 'apple-mobile-web-app-capable': 'yes' },
+  };
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const locale = await requestLocale();
+  const [locale, account, contacts] = await Promise.all([requestLocale(), readAccount(), readContacts()]);
   const t = messages[locale];
-  const [account, contacts] = await Promise.all([readAccount(), readContacts()]);
   const auth = authMessages[locale];
   return (
     <html lang={locale} data-scroll-behavior="smooth">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { LocateFixed } from 'lucide-react';
 import type { Locale } from '@/lib/i18n';
 
@@ -10,6 +11,7 @@ const labels = {
 };
 
 export function NearbyShops({ locale }: { locale: Locale }) {
+  const router = useRouter();
   const t = labels[locale];
   const [state, setState] = useState<'idle' | 'pending' | 'unavailable'>('idle');
   function locate() {
@@ -20,7 +22,7 @@ export function NearbyShops({ locale }: { locale: Locale }) {
       url.searchParams.delete('page');
       url.searchParams.set('nearLat', coords.latitude.toFixed(6));
       url.searchParams.set('nearLon', coords.longitude.toFixed(6));
-      window.location.assign(url.href);
+      router.push(`${url.pathname}${url.search}`);
     }, () => setState('unavailable'), { maximumAge: 60_000, timeout: 10_000 });
   }
 

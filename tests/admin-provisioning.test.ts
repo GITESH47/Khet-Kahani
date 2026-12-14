@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import {
   askHidden,
   askVisible,
+  formatProvisioningFailure,
   isServiceSecret,
   isValidInitialAdminPassword,
   normalizeAdminId,
@@ -50,6 +51,46 @@ it.each(['service key', 'initial password'])('reads a %s without echoing it and 
   expect(input.rawModes).toEqual([true, false]);
   expect(Buffer.concat(outputChunks).toString()).not.toContain(secret);
   output.destroy();
+});
+
+it('ignores a CRLF line feed split across events so it cannot submit the confirmation blank', async () => {
+  class FakeTtyInput extends EventEmitter {
+    isTTY = true;
+    rawModes: boolean[] = [];
+    setRawMode(value: boolean) { this.rawModes.push(value); }
+    resume() {}
+    pause() {}
+  }
+
+  const input = new FakeTtyInput();
+  const output = new PassThrough();
+  const first = askHidden('Initial password', { input: input as unknown as NodeJS.ReadStream, output });
+  input.emit('data', Buffer.from('first-test-password'));
+  input.emit('data', Buffer.from('\r'));
+  await expect(first).resolves.toBe('first-test-password');
+
+  let confirmationFinished = false;
+  const confirmation = askHidden('Confirm password', { input: input as unknown as NodeJS.ReadStream, output })
+    .then((value) => {
+      confirmationFinished = true;
+      return value;
+    });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  input.emit('data', Buffer.from('\n'));
+  expect(confirmationFinished).toBe(false);
+  input.emit('data', Buffer.from('second-test-password\r'));
+
+  await expect(confirmation).resolves.toBe('second-test-password');
+  expect(input.rawModes).toEqual([true, false, true, false]);
+  output.destroy();
+});
+
+it('reports the failing stage without exposing unexpected error contents', () => {
+  const secret = 'sensitive-password-must-not-appear';
+  const message = formatProvisioningFailure('password-confirmation', new Error(secret));
+  expect(message).toContain('password-confirmation');
+  expect(message).toContain('Credential values were not logged.');
+  expect(message).not.toContain(secret);
 });
 
 it('can safely resume hosted admin provisioning without passing or changing a password', async () => {
